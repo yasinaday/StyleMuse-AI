@@ -45,7 +45,7 @@ void main() {
     for (final label in ['KİŞİSEL', 'GÖRÜNÜM', 'VERİLER']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text('Bilgilerim'), findsOneWidget);
+    expect(find.text('Stil Profilim ve Bilgilerim'), findsOneWidget);
     expect(find.byKey(const Key('app-language')), findsOneWidget);
   });
   testWidgets('outfits exposes illustrated hero and two planning controls',

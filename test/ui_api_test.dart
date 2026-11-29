@@ -69,6 +69,7 @@ void main() {
     final transport = FixtureTransport({
       '/api/session': {},
       '/api/account': {
+        'balance': 1,
         'user': {'provider': 'google', 'id': 'fixture-user'}
       },
       '/api/quote': {
@@ -128,6 +129,7 @@ void main() {
     final transport = FixtureTransport({
       '/api/session': {},
       '/api/account': {
+        'balance': 2,
         'user': {'provider': 'google', 'id': 'fixture-user'}
       },
       '/api/quote': {
@@ -179,6 +181,7 @@ void main() {
     final secure = MemorySecure();
     final transport = FixtureTransport({
       '/api/account': {
+        'balance': 1,
         'user': {'provider': 'google', 'id': 'fixture-user'}
       },
       '/api/session': {},

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'closet.dart';
 import 'stylemuse_api.dart';
 import 'model_images.dart';
-import 'main.dart' show LocalStrings, SmText, photo;
+import 'main.dart' show currentLanguage, LocalStrings, SmText, photo;
 import 'processing_photo.dart';
 import 'localization.dart';
 
@@ -17,15 +17,19 @@ class MannequinPage extends StatefulWidget {
       required this.confirmTokens,
       required this.pickPhoto,
       required this.onBusy,
+      this.onTokenFailure,
       this.initialItems,
+      this.visible = true,
       this.occasion = 'Günlük',
       this.style = 'Rahat ve şık',
       this.onOpenWardrobe});
+  final bool visible;
   final List<String>? initialItems;
   final String occasion, style;
   final ClosetStore store;
   final TokenWorkflowController workflow;
   final TokenConfirmation confirmTokens;
+  final TokenFailureHandler? onTokenFailure;
   final Future<Uint8List?> Function() pickPhoto;
   final ValueChanged<bool> onBusy;
   final VoidCallback? onOpenWardrobe;
@@ -267,9 +271,10 @@ class _MannequinPageState extends State<MannequinPage>
   bool busy = false;
   String status = '';
   Timer? timer;
-  String tr(String s) => translate(s, widget.store.language);
+  String tr(String s) =>
+      translate(s, currentLanguage(context, fallback: widget.store.language));
   void setBusy(bool value) {
-    if (mounted) {
+    if (mounted && value != busy) {
       setState(() => busy = value);
       widget.onBusy(value);
     }
@@ -329,6 +334,7 @@ class _MannequinPageState extends State<MannequinPage>
   Future<void> driveSequence({required bool advance}) async {
     final key = {'request_id': sequenceId};
     final api = widget.workflow.api;
+    final generation = api.sessionGeneration;
     Map<String, dynamic> result;
     while (mounted && !cancelled) {
       try {
@@ -379,6 +385,18 @@ class _MannequinPageState extends State<MannequinPage>
             _ => 'Giydirme tamamlanamadı.',
           });
       if (state == 'ready' && advance) {
+        // Status/recovery stays read-only at zero. A new paid step must use
+        // the current account and pass admission for all remaining garments.
+        final account = await api.account();
+        if (!mounted || cancelled || api.sessionGeneration != generation)
+          return;
+        final user = account['user'];
+        if (user is! Map ||
+            user['provider'] != 'google' ||
+            runOwner != 'google:${user['id']}') {
+          throw const StyleMuseApiException('pending_account_mismatch');
+        }
+        requireStyleTokens(account, sequenceItems.length - completed);
         await api
             .post('/api/tryon/sequence/advance', {...key, 'step': completed});
         continue;
@@ -393,7 +411,8 @@ class _MannequinPageState extends State<MannequinPage>
   Future<void> runSequence(bool advance) async {
     try {
       await driveSequence(advance: advance);
-    } catch (_) {
+    } catch (e) {
+      if (mounted && await widget.onTokenFailure?.call(e) == true) return;
       if (mounted)
         setState(() => status = 'İşlem kesildi. Kurtar ile durumu kontrol et.');
     } finally {
@@ -488,6 +507,7 @@ class _MannequinPageState extends State<MannequinPage>
     if (busy || restoring || (selected.isEmpty && !hasSequence)) return;
     checkingBalance = true;
     setBusy(true);
+    final generation = widget.workflow.api.sessionGeneration;
     try {
       final account = await widget.workflow.api.account();
       if (!mounted) return;
@@ -534,6 +554,7 @@ class _MannequinPageState extends State<MannequinPage>
           cancelled ||
           !await widget.confirmTokens(items.length) ||
           !mounted ||
+          api.sessionGeneration != generation ||
           cancelled) return;
       setState(() => checkingBalance = false);
       runOwner = owner;
@@ -547,8 +568,9 @@ class _MannequinPageState extends State<MannequinPage>
       activeGarment = null;
       attributedImage = null;
       await checkpoint();
-      if (!mounted || cancelled) return;
+      if (!mounted || cancelled || api.sessionGeneration != generation) return;
       await widget.store.saveTryOn(null);
+      if (!mounted || cancelled || api.sessionGeneration != generation) return;
       await api.post('/api/tryon/sequence', {
         ...inputs,
         'quote_id': quote['quote_id'],
@@ -557,15 +579,19 @@ class _MannequinPageState extends State<MannequinPage>
       });
       await runSequence(true);
     } on StyleMuseApiException catch (e) {
+      if (mounted && await widget.onTokenFailure?.call(e) == true) return;
       if (mounted) {
         final message = switch (e.code) {
-          'style_tokens_empty' || 'insufficient_tokens' =>
+          'style_tokens_empty' ||
+          'insufficient_tokens' =>
             'Bu işlem için yeterli Stil Jetonu yok.',
           'sign_in_required' => 'Lütfen yeniden giriş yap.',
           _ => 'İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.',
         };
         setState(() => status = message);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(message))));
+        if (widget.visible)
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: SmText(message)));
       }
     } catch (_) {
       if (mounted)
@@ -778,21 +804,29 @@ class _MannequinPageState extends State<MannequinPage>
                                               key: const Key(
                                                   'mannequin-preview'),
                                               child: ProcessingPhoto(
-                                                  active: busy && !checkingBalance,
+                                                  active:
+                                                      busy && !checkingBalance,
                                                   stage: '',
                                                   child: mannequinPreview()))),
                                     ])),
                           ]))),
               const SizedBox(height: 6),
               Column(key: const Key('tryon-step-progress'), children: [
-                SmText(checkingBalance ? 'Bakiye kontrol ediliyor…' : sequenceState == 'done'
-                    ? 'Giydirme işlemi tamamlandı.'
-                    : busy && chosen.isNotEmpty && applied.length < chosen.length
-                        ? '${applied.length + 1}/${chosen.length} · ${chosen[applied.length].category} işleniyor'
-                        : status.isEmpty ? 'Manken hazır.' : status),
+                SmText(checkingBalance
+                    ? 'Bakiye kontrol ediliyor…'
+                    : sequenceState == 'done'
+                        ? 'Giydirme işlemi tamamlandı.'
+                        : busy &&
+                                chosen.isNotEmpty &&
+                                applied.length < chosen.length
+                            ? '${applied.length + 1}/${chosen.length} · ${tr('İşleniyor')} · ${tr(chosen[applied.length].category)}'
+                            : status.isEmpty
+                                ? 'Manken hazır.'
+                                : status),
                 if (hasSequence)
                   LinearProgressIndicator(
-                      value: busy ? null : applied.length / sequenceItems.length),
+                      value:
+                          busy ? null : applied.length / sequenceItems.length),
                 if (!busy && (hasSequence || widget.workflow.pending != null))
                   TextButton(
                       key: const Key('recover-tryon'),

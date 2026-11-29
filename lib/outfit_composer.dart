@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'closet.dart';
-import 'main.dart' show SmText, LocalStrings, photo;
+import 'main.dart' show currentLanguage, SmText, LocalStrings, photo;
 import 'localization.dart';
 
 class OutfitComposer extends StatefulWidget {
@@ -27,7 +27,8 @@ class _OutfitComposerState extends State<OutfitComposer> {
 
   bool saving = false;
   String? error;
-  String tr(String s) => translate(s, widget.store.language);
+  String tr(String s) =>
+      translate(s, currentLanguage(context, fallback: widget.store.language));
   @override
   Widget build(BuildContext context) => LocalStrings(
       language: widget.store.language,

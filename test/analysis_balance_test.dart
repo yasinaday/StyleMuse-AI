@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.text('Profil').last);
     await tester.pumpAndSettle();
     expect(find.text('516 Stil Jetonu ›'), findsOneWidget);
-    expect(find.text('Premium hesap'), findsOneWidget);
+    expect(find.text('Premium plan'), findsOneWidget);
     await tester.tap(find.text('Giysiler').last);
     await tester.pumpAndSettle();
     transport.replies['/api/account'] = {

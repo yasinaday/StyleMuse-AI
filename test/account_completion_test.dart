@@ -112,7 +112,7 @@ void main() {
       '🇨🇳 简体中文',
       '🇯🇵 日本語'
     ]);
-    expect(transport.paths, ['/api/account']);
+    expect(transport.paths, ['/api/account', '/api/account']);
   });
 
   testWidgets('logout closes privileged dialogs before late balance arrives',

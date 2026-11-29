@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'closet.dart';
 import 'localization.dart';
-import 'main.dart' show SmText, LocalStrings, photo;
+import 'main.dart' show currentLanguage, SmText, LocalStrings, photo;
 
 class ProfileEditor extends StatefulWidget {
   const ProfileEditor(
       {super.key,
       required this.store,
       this.personal = false,
+      this.combined = false,
       this.pickPhoto,
       this.profilePrefix = '',
       this.initialName,
@@ -19,7 +20,7 @@ class ProfileEditor extends StatefulWidget {
   final Future<void> Function(Map<String, String> values)? savePersonal;
   final String profilePrefix;
   final String? initialName, initialPhoto;
-  final bool personal;
+  final bool personal, combined;
   final Future<String?> Function()? pickPhoto;
   final ClosetStore store;
   @override
@@ -29,9 +30,12 @@ class ProfileEditor extends StatefulWidget {
 class _ProfileEditorState extends State<ProfileEditor> {
   final form = GlobalKey<FormState>();
   late final fields = {
-    for (final key in (widget.personal ? ['name'] : ['height', 'weight']))
+    for (final key in [
+      if (widget.personal) 'name',
+      if (!widget.personal || widget.combined) ...['height', 'weight']
+    ])
       key: TextEditingController(
-          text: (widget.personal
+          text: (key == 'name'
                   ? widget.initialName
                   : widget.store.profile[key]) ??
               '')
@@ -41,7 +45,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
   late String size = widget.store.profile['size'] ?? 'M';
   bool saving = false;
   late String? avatar = widget.initialPhoto;
-  String tr(String s) => translate(s, widget.store.language);
+  String tr(String s) =>
+      translate(s, currentLanguage(context, fallback: widget.store.language));
   @override
   void dispose() {
     for (final controller in fields.values) {
@@ -55,11 +60,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
       child: TextFormField(
           key: Key('profile-$key'),
           controller: fields[key],
-          decoration: InputDecoration(labelText: tr(label)),
+          decoration: InputDecoration(labelText: tr(label), counterText: ''),
           keyboardType: min == null
               ? TextInputType.name
               : const TextInputType.numberWithOptions(decimal: true),
           maxLength: key == 'name' ? 80 : 6,
+          errorBuilder: (_, message) => SmText(message),
           validator: (text) {
             if (min == null || text == null || text.isEmpty) return null;
             final value = double.tryParse(text.replaceAll(',', '.'));
@@ -72,6 +78,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
       Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue:
                   options.containsKey(value) ? value : options.keys.first,
               decoration: InputDecoration(labelText: tr(label)),
@@ -80,91 +87,145 @@ class _ProfileEditorState extends State<ProfileEditor> {
                   DropdownMenuItem(value: x.key, child: SmText(x.value))
               ],
               onChanged: saving ? null : (x) => setState(() => onChanged(x!))));
+  Future<void> pickAvatar() async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final image = await widget.pickPhoto?.call();
+      if (mounted && image != null) setState(() => avatar = image);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: const SmText('Fotoğraf açılamadı.')));
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Widget avatarButton() => SizedBox(
+      key: const Key('profile-avatar'),
+      width: 56,
+      height: 56,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(
+            child: Semantics(
+                button: true,
+                label: tr('Profil fotoğrafını değiştir'),
+                child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: saving ? null : pickAvatar,
+                    child: ClipOval(
+                        child: avatar != null
+                            ? photo(avatar!,
+                                width: 56, height: 56, fit: BoxFit.cover)
+                            : const ColoredBox(
+                                color: Color(0xfffce4ec),
+                                child:
+                                    Icon(Icons.person_outline, size: 32)))))),
+        Positioned(
+            right: -4,
+            bottom: -4,
+            child: SizedBox(
+                width: 32,
+                height: 32,
+                child: IconButton.filled(
+                    key: const Key('profile-avatar-pencil'),
+                    tooltip: tr('Profil fotoğrafını değiştir'),
+                    padding: EdgeInsets.zero,
+                    iconSize: 16,
+                    onPressed: saving ? null : pickAvatar,
+                    icon: const Icon(Icons.edit_outlined))))
+      ]));
+
   @override
   Widget build(BuildContext context) => LocalStrings(
       language: widget.store.language,
       child: Scaffold(
         appBar: AppBar(
-            title: SmText(widget.personal ? 'Bilgilerim' : 'Stil Profilim')),
+            title: SmText(widget.combined
+                ? 'Stil Profilim ve Bilgilerim'
+                : widget.personal
+                    ? 'Bilgilerim'
+                    : 'Stil Profilim')),
         body: SafeArea(
             child: Column(children: [
           Expanded(
               child: Form(
                   key: form,
-                  child: ListView(padding: const EdgeInsets.all(20), children: [
-                    if (widget.personal) ...[
-                      field('name', 'Adın'),
-                      if (avatar != null)
-                        photo(avatar!,
-                            width: 88, height: 88, fit: BoxFit.contain),
-                      OutlinedButton(
-                        onPressed: saving
-                            ? null
-                            : () async {
-                                setState(() => saving = true);
-                                try {
-                                  final image = await widget.pickPhoto?.call();
-                                  if (mounted && image != null)
-                                    setState(() => avatar = image);
-                                } catch (_) {
-                                  if (mounted)
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                            content: Text(
-                                                tr('Fotoğraf açılamadı.'))));
-                                } finally {
-                                  if (mounted) setState(() => saving = false);
-                                }
+                  child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                      children: [
+                        if (widget.personal)
+                          Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: avatarButton()),
+                                const SizedBox(width: 16),
+                                Expanded(child: field('name', 'Adın')),
+                              ]),
+                        if (!widget.personal || widget.combined) ...[
+                          LayoutBuilder(builder: (context, constraints) {
+                            final height =
+                                field('height', 'Boy (cm)', min: 80, max: 250);
+                            final weight =
+                                field('weight', 'Kilo (kg)', min: 20, max: 350);
+                            if (constraints.maxWidth < 340 ||
+                                MediaQuery.textScalerOf(context).scale(16) >
+                                    22) {
+                              return Column(children: [height, weight]);
+                            }
+                            return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: height),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: weight),
+                                ]);
+                          }),
+                          choice(
+                              'Ten rengi',
+                              tone,
+                              {
+                                'light': 'Açık',
+                                'medium': 'Orta',
+                                'deep': 'Koyu'
                               },
-                        child: const SmText('Profil fotoğrafını değiştir'),
-                      ),
-                    ] else ...[
-                      Row(children: [
-                        Expanded(
-                            child:
-                                field('height', 'Boy (cm)', min: 80, max: 250)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child:
-                                field('weight', 'Kilo (kg)', min: 20, max: 350))
-                      ]),
-                      choice(
-                          'Ten rengi',
-                          tone,
-                          {'light': 'Açık', 'medium': 'Orta', 'deep': 'Koyu'},
-                          (x) => tone = x),
-                      choice(
-                          'Vücut tipi',
-                          shape,
-                          {
-                            'straight': 'Dikdörtgen',
-                            'curved': 'Kum saati',
-                            'pear': 'Armut',
-                            'oval': 'Oval',
-                            'triangle': 'Ters üçgen'
-                          },
-                          (x) => shape = x),
-                      choice(
-                          'Beden',
-                          size,
-                          {
-                            for (final x in [
-                              'XS',
-                              'S',
-                              'M',
-                              'L',
-                              'XL',
-                              'XXL',
-                              '3XL',
-                              '4XL'
-                            ])
-                              x: x
-                          },
-                          (x) => size = x),
-                      const SmText(
-                          'Bu profili kaydettiğinde hazır manken görünümün ten rengine, vücut tipine ve ölçülerine göre güncellenir.'),
-                    ],
-                  ]))),
+                              (x) => tone = x),
+                          choice(
+                              'Vücut tipi',
+                              shape,
+                              {
+                                'straight': 'Dikdörtgen',
+                                'curved': 'Kum saati',
+                                'pear': 'Armut',
+                                'oval': 'Oval',
+                                'triangle': 'Ters üçgen'
+                              },
+                              (x) => shape = x),
+                          choice(
+                              'Beden',
+                              size,
+                              {
+                                for (final x in [
+                                  'XS',
+                                  'S',
+                                  'M',
+                                  'L',
+                                  'XL',
+                                  'XXL',
+                                  '3XL',
+                                  '4XL'
+                                ])
+                                  x: x
+                              },
+                              (x) => size = x),
+                          const SmText(
+                              'Bu profili kaydettiğinde hazır manken görünümün ten rengine, vücut tipine ve ölçülerine göre güncellenir.'),
+                        ],
+                      ]))),
           Padding(
               padding: const EdgeInsets.all(16),
               child: SizedBox(
@@ -178,7 +239,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
                               setState(() => saving = true);
                               try {
                                 final values = <String, String>{
-                                  for (final x in fields.entries)
+                                  for (final x in fields.entries.where((x) =>
+                                      widget.personal ? x.key == 'name' : true))
                                     (widget.personal
                                         ? '${widget.profilePrefix}${x.key}'
                                         : x.key): x.value.text.trim(),
@@ -193,6 +255,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
                                 if (widget.personal &&
                                     widget.savePersonal != null) {
                                   await widget.savePersonal!(values);
+                                  if (widget.combined) {
+                                    await widget.store.updateProfile({
+                                      'height': fields['height']!.text.trim(),
+                                      'weight': fields['weight']!.text.trim(),
+                                      'tone': tone,
+                                      'shape': shape,
+                                      'size': size,
+                                    });
+                                  }
                                 } else {
                                   await widget.store.updateProfile(values);
                                 }
@@ -202,7 +273,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
                                   setState(() => saving = false);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                          content: Text(tr('Kaydedilemedi.'))));
+                                          content:
+                                              const SmText('Kaydedilemedi.')));
                                 }
                               }
                             },

@@ -24,11 +24,13 @@ class LargeAnalysisReviewPage extends StatefulWidget {
       required this.store,
       this.workflow,
       this.confirmTokens,
+      this.onTokenFailure,
       this.manualCrop});
   final Future<void> Function()? manualCrop;
   final ClosetStore store;
   final TokenWorkflowController? workflow;
   final TokenConfirmation? confirmTokens;
+  final TokenFailureHandler? onTokenFailure;
   @override
   State<LargeAnalysisReviewPage> createState() =>
       _LargeAnalysisReviewPageState();
@@ -97,7 +99,8 @@ class _LargeAnalysisReviewPageState extends State<LargeAnalysisReviewPage>
         ..addAll((widget.store.review!['items'] as List)
             .map((x) => Map<String, dynamic>.from(x)));
       await widget.workflow!.acknowledge();
-    } catch (_) {
+    } catch (e) {
+      if (mounted && await widget.onTokenFailure?.call(e) == true) return;
       if (mounted)
         setState(
             () => error = 'İşlem tamamlanamadı. Kurtar düğmesiyle kontrol et.');

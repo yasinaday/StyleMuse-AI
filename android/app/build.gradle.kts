@@ -28,7 +28,9 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.stylemuse.ai"
+        // Explicit test-update override; keep the existing Play package default.
+        applicationId = providers.gradleProperty("stylemuseApplicationId")
+            .orElse("com.adysoft.stylemuseai").get()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

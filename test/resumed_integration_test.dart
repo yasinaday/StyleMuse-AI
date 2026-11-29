@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.photo_library_outlined));
     await tester.pumpAndSettle();
     expect(store.profile['google:alice:photo'], isNull);
-    await tester.scrollUntilVisible(find.byKey(const Key('crop-confirm')), 250);
+    await tester.ensureVisible(find.byKey(const Key('crop-confirm')));
     await tester.tap(find.byKey(const Key('crop-confirm')));
     await waitForCropReturn(
         tester, find.byKey(const Key('edit-profile-avatar')));
@@ -115,7 +115,7 @@ void main() {
     await tester.tap(find.text('Stil Jetonu Al').first);
     await tester.pumpAndSettle();
     expect(transport.paths, ['/api/session', '/api/billing/play/config']);
-    expect(find.textContaining('USD'), findsNothing);
+    expect(find.text('USD 3,00'), findsOneWidget);
     expect(
         tester
             .widget<ButtonStyleButton>(

@@ -44,6 +44,7 @@ void main() {
     final transport = FixtureTransport({
       '/api/session': {},
       '/api/account': {
+        'balance': 1,
         'user': {'provider': 'google', 'id': 'fixture-user'}
       },
       '/api/quote': {
@@ -138,8 +139,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      '390px mobile keeps chosen garment left of full-body contain model',
+  testWidgets('390px mobile keeps chosen garment left of cover model preview',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -170,7 +170,7 @@ void main() {
     expect(modelRect.height, greaterThanOrEqualTo(400));
     final modelImage = tester.widget<Image>(
         find.descendant(of: model, matching: find.byType(Image)).first);
-    expect(modelImage.fit, BoxFit.contain);
+    expect(modelImage.fit, BoxFit.cover);
     await tester.scrollUntilVisible(find.byKey(const Key('try-garment-0')), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.byKey(const Key('try-garment-0')));
@@ -184,7 +184,9 @@ void main() {
             .widget<FilledButton>(find.byKey(const Key('tryon-start')))
             .onPressed,
         isNotNull);
-    await tester.ensureVisible(slot);
+    await tester.ensureVisible(
+        find.byKey(ValueKey('remove-selected-${store.items.single.id}')));
+    await tester.pumpAndSettle();
     await tester
         .tap(find.byKey(ValueKey('remove-selected-${store.items.single.id}')));
     await tester.pumpAndSettle();

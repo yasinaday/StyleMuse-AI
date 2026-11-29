@@ -54,6 +54,7 @@ void main() {
     final transport = FixtureTransport({
       '/api/session': {},
       '/api/account': {
+        'balance': 1,
         'user': {'provider': 'google', 'id': 'fixture'}
       },
       '/api/quote': {

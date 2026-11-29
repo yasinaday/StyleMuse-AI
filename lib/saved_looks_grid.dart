@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'closet.dart';
 import 'localization.dart';
-import 'main.dart' show LocalStrings, SmText, GalleryPhoto;
+import 'main.dart' show currentLanguage, LocalStrings, SmText, GalleryPhoto;
 
 class SavedLooksGrid extends StatefulWidget {
   const SavedLooksGrid({super.key, required this.store, this.shareLook});
@@ -14,15 +16,25 @@ class SavedLooksGrid extends StatefulWidget {
 }
 
 class _SavedLooksGridState extends State<SavedLooksGrid> {
+  @override
+  void initState() {
+    super.initState();
+    // Local intl data is registered synchronously, including standalone routes.
+    initializeDateFormatting();
+  }
+
   bool busy = false;
   String? error;
-  String tr(String value) => translate(value, widget.store.language);
+  String tr(String value) => translate(
+      value, currentLanguage(context, fallback: widget.store.language));
 
   DateTime? savedAt(Map<String, dynamic> look) {
     final value = look['date']?.toString() ?? '';
     final parts = value.split('.');
-    if (parts.length == 3 && parts.every((part) => int.tryParse(part) != null)) {
-      return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+    if (parts.length == 3 &&
+        parts.every((part) => int.tryParse(part) != null)) {
+      return DateTime(
+          int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
     }
     return DateTime.tryParse(value);
   }
@@ -64,16 +76,17 @@ class _SavedLooksGridState extends State<SavedLooksGrid> {
   Future<void> delete(Map<String, dynamic> look) async {
     final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialog) =>
-            AlertDialog(content: Text(tr('Bu kombin silinsin mi?')), actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(dialog, false),
-                  child: Text(tr('Vazgeç'))),
-              FilledButton(
-                  key: const Key('confirm-delete-look'),
-                  onPressed: () => Navigator.pop(dialog, true),
-                  child: Text(tr('Sil'))),
-            ]));
+        builder: (dialog) => AlertDialog(
+                content: const SmText('Bu kombin silinsin mi?'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const SmText('Vazgeç')),
+                  FilledButton(
+                      key: const Key('confirm-delete-look'),
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const SmText('Sil')),
+                ]));
     if (confirmed != true || !mounted) return;
     await widget.store.deleteLookEntry(look);
   }
@@ -85,7 +98,9 @@ class _SavedLooksGridState extends State<SavedLooksGrid> {
     final source = widget.store.looks;
     if (identical(source, previousLooks)) return orderedLooks;
     previousLooks = source;
-    orderedLooks = source.asMap().entries
+    orderedLooks = source
+        .asMap()
+        .entries
         .where((entry) => safeOutfitPhoto(entry.value['aiImage']))
         .toList()
       ..sort((a, b) {
@@ -109,7 +124,8 @@ class _SavedLooksGridState extends State<SavedLooksGrid> {
             return SliverMainAxisGroup(slivers: [
               if (error != null) SliverToBoxAdapter(child: SmText(error!)),
               if (entries.isEmpty)
-                const SliverToBoxAdapter(child: Padding(
+                const SliverToBoxAdapter(
+                    child: Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: SmText('Henüz kayıtlı kombin yok.',
                       style: TextStyle(color: Color(0xFF8A7886), fontSize: 13)),
@@ -135,24 +151,35 @@ class _SavedLooksGridState extends State<SavedLooksGrid> {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     Expanded(
-                                        child: GalleryPhoto(look['aiImage'] as String)),
+                                        child: GalleryPhoto(
+                                            look['aiImage'] as String)),
                                     Text(
                                         tr(look['occasion'] as String? ??
                                             'Günlük'),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis),
                                     Text(
-                                        (look['date'] as String? ?? '')
-                                            .split('T')
-                                            .first,
+                                        savedAt(look) == null
+                                            ? ''
+                                            : DateFormat.yMd(currentLanguage(
+                                                    context,
+                                                    fallback:
+                                                        widget.store.language))
+                                                .format(savedAt(look)!),
                                         style: const TextStyle(fontSize: 11)),
                                     Wrap(
                                         alignment: WrapAlignment.spaceEvenly,
                                         children: [
                                           TextButton.icon(
                                               key: Key('share-look-$index'),
-                                              label: Text(tr('Paylaş'), style: const TextStyle(fontSize: 12)),
-                                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), foregroundColor: const Color(0xFF695A68)),
+                                              label: Text(tr('Paylaş'),
+                                                  style: const TextStyle(
+                                                      fontSize: 12)),
+                                              style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(horizontal: 5),
+                                                  foregroundColor:
+                                                      const Color(0xFF695A68)),
                                               onPressed: busy
                                                   ? null
                                                   : () => run(() =>
@@ -163,8 +190,14 @@ class _SavedLooksGridState extends State<SavedLooksGrid> {
                                                   size: 16)),
                                           TextButton.icon(
                                               key: Key('delete-look-$index'),
-                                              label: Text(tr('Sil'), style: const TextStyle(fontSize: 12)),
-                                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), foregroundColor: const Color(0xFF695A68)),
+                                              label: Text(tr('Sil'),
+                                                  style: const TextStyle(
+                                                      fontSize: 12)),
+                                              style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(horizontal: 5),
+                                                  foregroundColor:
+                                                      const Color(0xFF695A68)),
                                               onPressed: busy
                                                   ? null
                                                   : () =>

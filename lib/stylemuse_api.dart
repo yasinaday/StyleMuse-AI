@@ -61,6 +61,12 @@ class StyleMuseApiException implements Exception {
   const StyleMuseApiException(this.code, {this.status});
   final String code;
   final int? status;
+
+  /// Application-owned tokens only: a provider 402 is not a top-up request.
+  bool get isStyleTokenInsufficiency =>
+      status != 401 &&
+      status != 403 &&
+      (code == 'style_tokens_empty' || code == 'insufficient_tokens');
   @override
   String toString() => 'StyleMuseApiException($code)';
 }
@@ -89,7 +95,25 @@ class StyleMuseApi {
   final Duration timeout;
   String get _cookieKey => 'stylemuse.session.${baseUrl.host}';
   String? _cookie;
+  static final Object _loginRequestKey = Object();
+  static final Object _loginProfileKey = Object();
+
+  /// Scoped to one explicit login; never attach diagnostics to unrelated work.
+  Future<T> loginRequest<T>(String requestId, Future<T> Function() action,
+      {bool authenticatedProfile = false}) {
+    if (!RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+        .hasMatch(requestId)) throw ArgumentError('Invalid request ID');
+    return runZoned(action, zoneValues: {
+      _loginRequestKey: requestId,
+      _loginProfileKey: authenticatedProfile,
+    });
+  }
+
   int _sessionGeneration = 0;
+
+  /// Read-only fence for multi-await UI actions; logout invalidates continuations.
+  int get sessionGeneration => _sessionGeneration;
   Future<void>? _initializing;
   Future<void> initialize() =>
       _initializing ??= _initialize().catchError((Object e) {
@@ -112,6 +136,8 @@ class StyleMuseApi {
               {
                 'Content-Type': 'application/json',
                 'Origin': origin,
+                if (Zone.current[_loginRequestKey] case final String requestId)
+                  'X-Request-ID': requestId,
                 if (_cookie != null) 'Cookie': _cookie!,
               },
               body)
@@ -141,7 +167,10 @@ class StyleMuseApi {
         await storage.delete(_cookieKey);
       }
       final detail = response.body['error'] ?? response.body['detail'];
-      throw StyleMuseApiException(detail is String ? detail : 'server_error',
+      // Read a machine code only, never infer insufficient tokens from prose,
+      // HTTP 402 alone, or a provider funding message.
+      final code = detail is Map ? detail['code'] : detail;
+      throw StyleMuseApiException(code is String ? code : 'server_error',
           status: response.status);
     }
     return response.body;
@@ -170,7 +199,8 @@ class StyleMuseApi {
     try {
       return await post('/api/account', {});
     } on StyleMuseApiException catch (error) {
-      if (error.status != 401) rethrow;
+      if (error.status != 401 || Zone.current[_loginProfileKey] == true)
+        rethrow;
       return post('/api/account', {});
     }
   }
@@ -193,6 +223,9 @@ class StyleMuseApi {
 }
 
 typedef TokenConfirmation = Future<bool> Function(int tokens);
+
+/// Returns true only when the existing top-up UI handled an application-token failure.
+typedef TokenFailureHandler = Future<bool> Function(Object error);
 
 /// A single durable operation. A done result stays recoverable until acknowledged.
 class TokenWorkflowController {
@@ -328,17 +361,21 @@ class TokenWorkflowController {
     if (_busy) throw const StyleMuseApiException('operation_in_progress');
     _busy = true;
     _cancelled = false;
+    final generation = api.sessionGeneration;
     try {
       final saved = await storage.read(pendingKey);
       if (saved != null)
         throw const StyleMuseApiException(
             'pending_operation_requires_recovery');
-      final owner = await _owner(requiredTokens: action == 'detect' ? tokens : null);
+      final owner = await _owner(requiredTokens: tokens);
       final quote =
           await api.post('/api/quote', {'action': action, 'inputs': inputs});
       if (quote['style_tokens'] != tokens)
         throw const StyleMuseApiException('token_quote_mismatch');
       if (_cancelled || !await confirm(tokens) || _cancelled) return null;
+      if (api.sessionGeneration != generation) {
+        throw const StyleMuseApiException('session_changed');
+      }
       _pending = {
         'action': action,
         'inputs': inputs,
@@ -346,7 +383,7 @@ class TokenWorkflowController {
         'owner': owner
       };
       await _save(); // Failure here MUST prevent inference.
-      if (_cancelled) {
+      if (_cancelled || api.sessionGeneration != generation) {
         await storage.delete(pendingKey);
         _pending = null;
         return null;

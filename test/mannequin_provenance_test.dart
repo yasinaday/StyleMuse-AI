@@ -23,6 +23,7 @@ void main() {
       final transport = FixtureTransport({
         '/api/session': {},
         '/api/account': {
+          'balance': 2,
           'user': {'provider': 'google', 'id': 'fixture'}
         },
         '/api/quote': {
@@ -89,7 +90,8 @@ void main() {
                 .widget<OutlinedButton>(find.byKey(const Key('save-tryon')))
                 .onPressed,
             isNull);
-        expect(find.text('Kaydedildi'), findsOneWidget);
+        expect(find.text('Kaydedildi'),
+            findsNothing); // Clearing resets current result, not saved history.
         expect(store.looks.single['itemIds'],
             store.items.map((x) => x.id).toList());
       } else {

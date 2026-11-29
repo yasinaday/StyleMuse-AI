@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -28,71 +29,114 @@ class LocalStrings extends InheritedWidget {
   bool updateShouldNotify(LocalStrings old) => old.language != language;
 }
 
+class AppLanguage extends InheritedWidget {
+  const AppLanguage({super.key, required this.language, required super.child});
+  final String language;
+  @override
+  bool updateShouldNotify(AppLanguage old) => old.language != language;
+}
+
+/// The navigator-wide live locale wins over any route's captured fallback.
+String currentLanguage(BuildContext context, {String fallback = 'tr'}) =>
+    context.dependOnInheritedWidgetOfExactType<AppLanguage>()?.language ??
+    context.dependOnInheritedWidgetOfExactType<LocalStrings>()?.language ??
+    fallback;
+
 class SmText extends StatelessWidget {
   const SmText(this.data, {super.key, this.style, this.textAlign});
   final String data;
   final TextStyle? style;
   final TextAlign? textAlign;
   @override
-  Widget build(BuildContext context) => Text(
-      translate(
-          data,
-          context
-                  .dependOnInheritedWidgetOfExactType<LocalStrings>()
-                  ?.language ??
-              'tr'),
-      style: style,
-      textAlign: textAlign);
+  Widget build(BuildContext context) =>
+      Text(translate(data, currentLanguage(context)),
+          style: style, textAlign: textAlign);
 }
 
 void main() => runApp(const StyleMuseApp());
 
-class StyleMuseApp extends StatelessWidget {
+class StyleMuseApp extends StatefulWidget {
   const StyleMuseApp({super.key, this.store, this.pickPhoto, this.api});
   final ClosetStore? store;
   final StyleMuseApi? api;
   final Future<Uint8List?> Function(ImageSource)? pickPhoto;
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'StyleMuse AI',
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.light,
-        theme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.light,
-            colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF753978),
+  State<StyleMuseApp> createState() => _StyleMuseAppState();
+}
+
+class _StyleMuseAppState extends State<StyleMuseApp> {
+  late final store = widget.store ?? ClosetStore();
+
+  @override
+  void dispose() {
+    if (widget.store == null) store.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: store,
+      builder: (context, child) => MaterialApp(
+            locale: Locale(store.language),
+            supportedLocales: [for (final code in appLanguages) Locale(code)],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (context, child) => AnimatedBuilder(
+              animation: store,
+              child: child,
+              builder: (_, navigator) => AppLanguage(
+                language: store.language,
+                child: LocalStrings(
+                    language: store.language,
+                    child: Directionality(
+                      textDirection: store.language == 'ar'
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      child: navigator!,
+                    )),
+              ),
+            ),
+            title: 'StyleMuse AI',
+            debugShowCheckedModeBanner: false,
+            themeMode: ThemeMode.light,
+            theme: ThemeData(
+                useMaterial3: true,
                 brightness: Brightness.light,
-                surface: const Color(0xFFFFFAFD)),
-            scaffoldBackgroundColor: const Color(0xFFFCF6FA),
-            appBarTheme: const AppBarTheme(
-                backgroundColor: Color(0xFFFCF6FA),
-                foregroundColor: Color(0xFF54265F),
-                centerTitle: false,
-                elevation: 0,
-                scrolledUnderElevation: 0),
-            inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: const BorderSide(color: Color(0xFFE4CCE2))),
-                enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: const BorderSide(color: Color(0xFFE4CCE2))),
-                filled: true,
-                fillColor: const Color(0xFFFFFAFD)),
-            filledButtonTheme: FilledButtonThemeData(
-                style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF753978),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 42),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13)),
-                    textStyle: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700))),
-            cardTheme: const CardThemeData(
-                margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias)),
-        home: StyleMuseShell(store: store, pickPhoto: pickPhoto, api: api),
-      );
+                colorScheme: ColorScheme.fromSeed(
+                    seedColor: const Color(0xFF753978),
+                    brightness: Brightness.light,
+                    surface: const Color(0xFFFFFAFD)),
+                scaffoldBackgroundColor: const Color(0xFFFCF6FA),
+                appBarTheme: const AppBarTheme(
+                    backgroundColor: Color(0xFFFCF6FA),
+                    foregroundColor: Color(0xFF54265F),
+                    centerTitle: false,
+                    elevation: 0,
+                    scrolledUnderElevation: 0),
+                inputDecorationTheme: InputDecorationTheme(
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFE4CCE2))),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFE4CCE2))),
+                    filled: true,
+                    fillColor: const Color(0xFFFFFAFD)),
+                filledButtonTheme: FilledButtonThemeData(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF753978),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 42),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13)),
+                        textStyle: const TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700))),
+                cardTheme: const CardThemeData(
+                    margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias)),
+            home: StyleMuseShell(
+                store: store, pickPhoto: widget.pickPhoto, api: widget.api),
+          ));
 }
 
 bool googleAvatarUrl(String source) {
@@ -120,7 +164,8 @@ class GalleryPhoto extends StatefulWidget {
 class _GalleryPhotoState extends State<GalleryPhoto> {
   late Widget thumbnail = buildThumbnail();
 
-  Widget buildThumbnail() => photo(widget.source, fit: BoxFit.contain, cacheWidth: 480);
+  Widget buildThumbnail() =>
+      photo(widget.source, fit: BoxFit.contain, cacheWidth: 480);
 
   @override
   void didUpdateWidget(GalleryPhoto oldWidget) {
@@ -130,28 +175,33 @@ class _GalleryPhotoState extends State<GalleryPhoto> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: () => showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (dialog) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.pop(dialog),
-        child: SafeArea(child: InteractiveViewer(
-          maxScale: 5,
-          child: Center(child: photo(widget.source, fit: BoxFit.contain)),
-        )),
-      ),
-    ),
-    child: thumbnail,
-  );
+        onTap: () => showDialog<void>(
+          context: context,
+          barrierColor: Colors.black87,
+          builder: (dialog) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.pop(dialog),
+            child: SafeArea(
+                child: InteractiveViewer(
+              maxScale: 5,
+              child: Center(child: photo(widget.source, fit: BoxFit.contain)),
+            )),
+          ),
+        ),
+        child: thumbnail,
+      );
 }
 
 Widget photo(String source,
-    {BoxFit fit = BoxFit.cover, double? width, double? height, int? cacheWidth}) {
+    {BoxFit fit = BoxFit.cover,
+    double? width,
+    double? height,
+    int? cacheWidth}) {
   if (source.startsWith('data:')) {
     try {
-      return Image.memory(base64Decode(source.substring(source.indexOf(',') + 1)),
+      return Image.memory(
+          base64Decode(source.substring(source.indexOf(',') + 1)),
           cacheWidth: cacheWidth,
           fit: fit,
           width: width,
@@ -205,12 +255,14 @@ class _StyleMuseShellState extends State<StyleMuseShell>
     }
   }
 
-  Future<void> resumePending() async {
+  Future<void> resumePending({bool initial = false}) async {
     await initialLoad;
     if (!mounted) return;
     await refreshPending();
-    if (mounted && hasPending && !busy && !reviewOpen) {
-      setState(() => tab = pendingAction == 'tryon' ? 3 : 1);
+    if (mounted && hasPending && !busy && !mannequinWorking && !reviewOpen) {
+      final target = pendingAction == 'tryon' ? 3 : 1;
+      if (initial) setState(() => tab = target);
+      if (tab != target && target == 3) setState(() => unreadTabs.add(3));
       if (pendingAction == 'tryon' &&
           await api.storage.read('stylemuse.tryon.run') != null) return;
       await recoverOperation();
@@ -249,7 +301,8 @@ class _StyleMuseShellState extends State<StyleMuseShell>
             consumed: result['consumed'] == true);
       });
       final amounts = config['tokens_by_product'];
-      if (amounts is Map) controller.tokensByProduct = Map<String, int>.from(amounts);
+      if (amounts is Map)
+        controller.tokensByProduct = Map<String, int>.from(amounts);
       billing?.dispose();
       billing = controller;
       await controller.initialize(
@@ -367,6 +420,9 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   }
 
   int tab = 0;
+  final unreadTabs = <int>{};
+  bool mannequinWorking = false;
+
   String filter = 'Tümü';
   String addCategory = 'Üst giyim';
   String outfitPlan = 'Günlük', outfitStyle = 'Rahat ve şık';
@@ -382,7 +438,8 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => resumePending());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => resumePending(initial: true));
     accountAction(silent: true);
     store.addListener(refresh);
     initialLoad = store.load().catchError((Object e) {
@@ -405,7 +462,10 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   }
 
   void go(int i) {
-    setState(() => tab = i);
+    setState(() {
+      tab = i;
+      unreadTabs.remove(i);
+    });
     if (i == 4) unawaited(accountAction(silent: true));
   }
 
@@ -459,8 +519,10 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   Widget discover() => LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth.clamp(0.0, 540.0);
         final heroHeight = width * .43 + 48;
-        final cardHeight =
-            ((constraints.maxHeight - heroHeight - 36) / 2).clamp(96.0, 300.0);
+        final cardHeight = ((constraints.maxHeight - heroHeight - 36) / 2)
+                .clamp(220.0, 300.0) *
+            MediaQuery.textScalerOf(context).scale(14) /
+            14;
         return ListView(
             key: const Key('discover-page'),
             padding: const EdgeInsets.fromLTRB(11, 0, 11, 24),
@@ -586,7 +648,8 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                       ])),
             ]);
       });
-  String tr(String text) => translate(text, store.language);
+  String tr(String text) =>
+      translate(text, currentLanguage(context, fallback: store.language));
   bool busy = false;
   Future<Uint8List?> selectPhoto({bool crop = true}) async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -659,7 +722,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   }
 
   Future<void> addPhoto() async {
-    if (busy) return;
+    if (busy || mannequinWorking) return;
     setState(() => busy = true);
     try {
       final bytes = await selectPhoto();
@@ -672,8 +735,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       if (mounted) setState(() => filter = 'Tümü');
     } catch (_) {
       if (mounted)
-        notify(tr(
-            'Kıyafet kaydedilemedi. Telefonun depolama alanını kontrol et.'));
+        notify('Kıyafet kaydedilemedi. Telefonun depolama alanını kontrol et.');
     } finally {
       if (mounted) setState(() => busy = false);
       await refreshPending();
@@ -708,7 +770,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
           await confirm('Kıyafet silinsin mi?', label: 'Sil'))
         await store.deleteGarment(item.id);
     } catch (_) {
-      if (mounted) notify(tr('Kaydedilemedi.'));
+      if (mounted) notify('Kaydedilemedi.');
     }
   }
 
@@ -719,7 +781,8 @@ class _StyleMuseShellState extends State<StyleMuseShell>
           builder: (dialog) => LocalStrings(
               language: store.language,
               child: AlertDialog(
-                  title: SmText('$tokens Stil Jetonu'),
+                  title:
+                      Text(tr('{n} Stil Jetonu').replaceAll('{n}', '$tokens')),
                   content: const SmText(
                       'Bu işlem Stil Jetonu kullanır. Devam etmek istiyor musun?'),
                   actions: [
@@ -732,6 +795,15 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                         child: const SmText('Onayla'))
                   ]))) ??
       false;
+  Future<void> presentReview() async {
+    if (!mounted) return;
+    if (tab == 1) {
+      await openReview();
+    } else {
+      setState(() => unreadTabs.add(1));
+    }
+  }
+
   Future<void> openReview() async {
     if (reviewOpen) return;
     reviewOpen = true;
@@ -743,6 +815,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                   store: store,
                   workflow: workflow,
                   confirmTokens: confirmTokens,
+                  onTokenFailure: handleTokenFailure,
                   manualCrop: () async {
                     final source = store.review?['sourceImage'];
                     if (source is! String || !safeImage(source)) return;
@@ -767,7 +840,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   }
 
   Future<void> recoverOperation() async {
-    if (busy) return;
+    if (busy || mannequinWorking) return;
     recoveryTimer?.cancel();
     setState(() {
       busy = true;
@@ -776,7 +849,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
     try {
       final result = await workflow.recover();
       if (result == null) {
-        if (mounted) notify(tr('Kurtarılacak işlem yok.'));
+        if (mounted) notify('Kurtarılacak işlem yok.');
         return;
       }
       final pending = workflow.pending!;
@@ -800,7 +873,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
           });
           if (mounted) setState(() => croppedAnalysisPhoto = null);
           await workflow.acknowledge();
-          if (mounted) await openReview();
+          await presentReview();
         case 'generate':
           final review = store.review;
           final inputs = Map<String, dynamic>.from(pending['inputs'] as Map);
@@ -812,13 +885,13 @@ class _StyleMuseShellState extends State<StyleMuseShell>
           await store.applyReviewEnhancement(result,
               itemIds: (inputs['item_ids'] as List).cast<String>());
           await workflow.acknowledge();
-          if (mounted) await openReview();
+          await presentReview();
         case 'tryon':
           if (result['state'] == 'failed')
             throw const StyleMuseApiException('tryon_failed');
           await store.saveTryOn(await loadTryOnImage(result['image']));
           await workflow.acknowledge();
-          if (mounted) setState(() => tab = 3);
+          if (mounted && tab != 3) setState(() => unreadTabs.add(3));
         default:
           throw const FormatException('Unsupported pending operation');
       }
@@ -834,7 +907,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
   bool analyzingPhoto = false;
 
   Future<void> extractPhoto({bool usePreview = false}) async {
-    if (busy) return;
+    if (busy || mannequinWorking) return;
     setState(() {
       busy = true;
       operationError = null;
@@ -853,15 +926,16 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       }
       final bytes = croppedAnalysisPhoto;
       if (bytes == null) return;
+      final generation = api.sessionGeneration;
       await accountAction();
-      if (!mounted) return;
-      final result = await workflow.extract(
-          'data:image/jpeg;base64,${base64Encode(bytes)}',
-          confirm: (quote) async {
-            final approved = await confirmTokens(quote);
-            if (approved && mounted) setState(() => analyzingPhoto = true);
-            return approved;
-          });
+      if (!mounted || api.sessionGeneration != generation) return;
+      final result = await workflow
+          .extract('data:image/jpeg;base64,${base64Encode(bytes)}',
+              confirm: (quote) async {
+        final approved = await confirmTokens(quote);
+        if (approved && mounted) setState(() => analyzingPhoto = true);
+        return approved;
+      });
       if (mounted) setState(() => analyzingPhoto = false);
       if (result == null || !mounted) return;
       if (result['items'] is! List)
@@ -872,7 +946,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       });
       if (mounted) setState(() => croppedAnalysisPhoto = null);
       await workflow.acknowledge();
-      if (mounted) await openReview();
+      await presentReview();
     } catch (e) {
       if (mounted) {
         setState(() => analyzingPhoto = false);
@@ -884,10 +958,23 @@ class _StyleMuseShellState extends State<StyleMuseShell>
     }
   }
 
+  Future<bool> handleTokenFailure(Object error) async {
+    if (!mounted ||
+        error is! StyleMuseApiException ||
+        !error.isStyleTokenInsufficiency) return false;
+    await tokenPacks();
+    return true;
+  }
+
   Future<void> notifyOperationError(Object e) async {
+    if (await handleTokenFailure(e)) return;
     await refreshPending();
     if (!mounted) return;
-    setState(() => operationError = apiError(e));
+    setState(() {
+      operationError = apiError(e);
+      final destination = pendingAction == 'tryon' ? 3 : 1;
+      if (tab != destination) unreadTabs.add(destination);
+    });
   }
 
   String apiError(Object e) {
@@ -899,7 +986,11 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       if (e.code == 'provider_credit_unavailable')
         return tr('Analiz için sağlayıcı kredisi doğrulanamadı.');
       if (e.code == 'provider_credit_insufficient')
-        return tr('Sağlayıcı kredisi yetersiz. Hesap jetonların korunuyor.');
+        return tr('Sağlayıcı kredisi yetersiz.');
+      if (e.code == 'provider_auth_failed')
+        return tr('AI sağlayıcısı sunucunun erişim bilgilerini reddetti.');
+      if (e.code == 'provider_rate_limited')
+        return tr('AI sağlayıcısının istek sınırına ulaşıldı.');
       if (e.code == 'style_tokens_empty' || e.code == 'insufficient_tokens')
         return tr('Bu işlem için yeterli Stil Jetonu yok.');
       if (e.status == 403)
@@ -986,35 +1077,34 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                             ])))),
           ]));
   Widget operationFeedback() => Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Card(
-                          color: const Color(0xFFF3DDF0),
-                          child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(children: [
-                                if (busy ||
-                                    (hasPending && operationError == null))
-                                  const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2)),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                    child: SmText(operationError ??
-                                        (busy
-                                            ? 'İşlem kontrol ediliyor…'
-                                            : 'İşlemin güvenle saklandı. Yeniden gönderilmez.'))),
-                                if (hasPending)
-                                  TextButton(
-                                      key: const Key('recover-operation'),
-                                      onPressed: busy ? null : recoverOperation,
-                                      child: const SmText('Kurtar')),
-                              ])),
-                        ));
+      padding: const EdgeInsets.all(12),
+      child: Card(
+        color: const Color(0xFFF3DDF0),
+        child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              if (busy || (hasPending && operationError == null))
+                const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: SmText(operationError ??
+                      (busy
+                          ? 'İşlem kontrol ediliyor…'
+                          : 'İşlemin güvenle saklandı. Yeniden gönderilmez.'))),
+              if (hasPending)
+                TextButton(
+                    key: const Key('recover-operation'),
+                    onPressed: busy ? null : recoverOperation,
+                    child: const SmText('Kurtar')),
+            ])),
+      ));
 
   Widget wardrobe() {
-    final showFeedback = pendingAction != 'tryon' && (hasPending || operationError != null);
+    final showFeedback =
+        pendingAction != 'tryon' && (hasPending || operationError != null);
     final belowAnalysis = analysisFeedback && croppedAnalysisPhoto != null;
     final visible = store.items
         .where((x) => filter == 'Tümü' || x.category == filter)
@@ -1059,8 +1149,9 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                             fit: BoxFit.contain)))),
             FilledButton(
                 onPressed: busy ? null : () => extractPhoto(usePreview: true),
-                child: SmText(
-                    analyzingPhoto ? 'Fotoğraf analiz ediliyor…' : 'AI ile analiz et')),
+                child: SmText(analyzingPhoto
+                    ? 'Fotoğraf analiz ediliyor…'
+                    : 'AI ile analiz et')),
             if (showFeedback && belowAnalysis) operationFeedback(),
           ],
           const Divider(height: 12),
@@ -1068,6 +1159,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: addCategory,
               decoration: const InputDecoration(
                   contentPadding:
@@ -1138,7 +1230,13 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                                       child: GalleryPhoto(item.image))),
                               ListTile(
                                   dense: true,
-                                  title: SmText(item.category),
+                                  contentPadding:
+                                      const EdgeInsetsDirectional.only(
+                                          start: 10),
+                                  horizontalTitleGap: 0,
+                                  title: Text(tr(item.category),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
                                   trailing: PopupMenuButton<String>(
                                       key: Key('garment-menu-$i'),
                                       onSelected: (action) =>
@@ -1157,101 +1255,199 @@ class _StyleMuseShellState extends State<StyleMuseShell>
         ]));
   }
 
-  Future<void> tokenPacks() async {
-    if (signedInUser != null && (billing == null || billing!.products.isEmpty)) await prepareBilling();
-    if (!mounted) return;
+  Future<void>? _tokenPacksFuture;
+  Future<void> tokenPacks() => _tokenPacksFuture ??=
+      _showTokenPacks().whenComplete(() => _tokenPacksFuture = null);
+
+  Future<void> _showTokenPacks() async {
+    final owner = signedInUser?['id'];
+    if (signedInUser != null && (billing == null || billing!.products.isEmpty))
+      await prepareBilling();
+    if (!mounted || signedInUser?['id'] != owner) return;
     final controller = billing;
-    final changes = controller ?? const AlwaysStoppedAnimation<double>(0);
+    final changes =
+        Listenable.merge([store, if (controller != null) controller]);
     var selected = 10;
+    var signingIn = false;
     const packs = [(200, 2000), (10, 300), (25, 625), (50, 1000), (100, 1500)];
     String price(double amount) {
-      final value = amount.toStringAsFixed(2);
-      return 'USD ${store.language == 'tr' ? value.replaceAll('.', ',') : value}';
+      return 'USD ${NumberFormat.decimalPatternDigits(locale: store.language, decimalDigits: 2).format(amount)}';
     }
+
     String unitPrice(int count, int cents) {
       final p = controller?.productFor(count);
-      if (p != null) return '${p.currencyCode} ${(p.rawPrice / count).toStringAsFixed(2)}';
+      if (p != null)
+        return '${p.currencyCode} ${NumberFormat.decimalPatternDigits(locale: store.language, decimalDigits: 2).format(p.rawPrice / count)}';
       return price(cents / count / 100);
     }
+
     await showDialog<void>(
       context: context,
       builder: (dialog) => LocalStrings(
         language: store.language,
-        child: StatefulBuilder(builder: (context, update) => ListenableBuilder(listenable: changes, builder: (context, _) {
-          final product = controller?.productFor(selected);
-          final enabled = product != null && product.price.trim().isNotEmpty &&
-              ['ready', 'credited', 'cancelled', 'launch_failed'].contains(controller?.state);
-          return Dialog(
-          insetPadding: const EdgeInsets.all(18),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF492158), Color(0xFFA369A0)]),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            padding: const EdgeInsets.all(18),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: Colors.white),
-              child: SingleChildScrollView(child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(children: [
-                    const Expanded(child: SmText('Stil Jetonu Al',
-                      style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
-                    IconButton(
-                      tooltip: tr('Kapat'),
-                      color: Colors.white,
-                      onPressed: () => Navigator.pop(dialog),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ]),
-                  const SmText('Uygulama ücretsiz. Yapay zekâ işlemleri jetonla kullanılır.'),
-                  const SizedBox(height: 8),
-                  const SmText('Ayırma · Fotoğraf başına 1 jeton'),
-                  const SmText('Giydirme · Parça başına 1 jeton'),
-                  const SmText('İyileştirme · Parça başına 2 jeton'),
-                  const SizedBox(height: 12),
-                  for (final pack in packs)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Material(
-                        color: selected == pack.$1 ? const Color(0x45FFFFFF) : const Color(0x20FFFFFF),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: pack.$1 == 200
-                            ? const Color(0xFFF5D68E) : Colors.transparent),
-                        ),
-                        child: ListTile(
-                          selected: selected == pack.$1,
-                          onTap: () => update(() => selected = pack.$1),
-                          leading: Icon(selected == pack.$1
-                            ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                            color: Colors.white),
-                          title: SmText('${pack.$1} jeton', style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.bold)),
-                          subtitle: Text('${unitPrice(pack.$1, pack.$2)} ${tr('/ jeton')}'
-                            '${pack.$1 == 200 ? ' · ${tr('En iyi teklif')}' : ''}',
-                            style: const TextStyle(color: Colors.white)),
-                          trailing: Text(controller?.productFor(pack.$1)?.price ?? price(pack.$2 / 100), style: const TextStyle(color: Colors.white)),
-                        ),
+        child: StatefulBuilder(
+            builder: (context, update) => ListenableBuilder(
+                listenable: changes,
+                builder: (context, _) {
+                  final product = controller?.productFor(selected);
+                  final enabled = product != null &&
+                      product.price.trim().isNotEmpty &&
+                      ['ready', 'credited', 'cancelled', 'launch_failed']
+                          .contains(controller?.state);
+                  return Dialog(
+                    insetPadding: const EdgeInsets.all(18),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                            colors: [Color(0xFF492158), Color(0xFFA369A0)]),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      padding: const EdgeInsets.all(18),
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(color: Colors.white),
+                        child: SingleChildScrollView(
+                            child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(children: [
+                              const Expanded(
+                                  child: SmText('Stil Jetonu Al',
+                                      style: TextStyle(
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.bold))),
+                              IconButton(
+                                tooltip: tr('Kapat'),
+                                color: Colors.white,
+                                onPressed: () => Navigator.pop(dialog),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ]),
+                            const SmText(
+                                'Uygulama ücretsiz. Yapay zekâ işlemleri jetonla kullanılır.'),
+                            const SizedBox(height: 8),
+                            for (final pack in packs)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Material(
+                                  color: selected == pack.$1
+                                      ? const Color(0x45FFFFFF)
+                                      : const Color(0x20FFFFFF),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                        color: pack.$1 == 200
+                                            ? const Color(0xFFF5D68E)
+                                            : Colors.transparent),
+                                  ),
+                                  child: Semantics(
+                                    selected: selected == pack.$1,
+                                    button: true,
+                                    child: InkWell(
+                                      key: ValueKey('token-pack-${pack.$1}'),
+                                      onTap: () =>
+                                          update(() => selected = pack.$1),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(children: [
+                                              Icon(
+                                                  selected == pack.$1
+                                                      ? Icons
+                                                          .radio_button_checked
+                                                      : Icons
+                                                          .radio_button_unchecked,
+                                                  color: Colors.white),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                  child: SmText(
+                                                      '${pack.$1} jeton',
+                                                      style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight: FontWeight
+                                                              .bold))),
+                                            ]),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                                controller
+                                                        ?.productFor(pack.$1)
+                                                        ?.price ??
+                                                    price(pack.$2 / 100),
+                                                style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight:
+                                                        FontWeight.bold)),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                                '${unitPrice(pack.$1, pack.$2)} ${tr('/ jeton')}'
+                                                '${pack.$1 == 200 ? ' · ${tr('En iyi teklif')}' : ''}',
+                                                style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 12)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            FilledButton(
+                                key: Key(signedInUser == null
+                                    ? 'purchase-login'
+                                    : enabled
+                                        ? 'purchase-enabled'
+                                        : 'purchase-disabled'),
+                                onPressed: signedInUser == null
+                                    ? signingIn
+                                        ? null
+                                        : () async {
+                                            update(() => signingIn = true);
+                                            await accountAction(signIn: true);
+                                            if (!mounted) return;
+                                            if (signedInUser != null) {
+                                              // Login closes stale account dialogs.
+                                              // Reopen with authenticated config;
+                                              // never automatically buy or retry AI.
+                                              await _tokenPacksFuture;
+                                              if (mounted &&
+                                                  signedInUser != null) {
+                                                await tokenPacks();
+                                              }
+                                            } else if (context.mounted) {
+                                              update(() => signingIn = false);
+                                            }
+                                          }
+                                    : enabled
+                                        ? () => controller!.buy(product)
+                                        : null,
+                                child: SmText(signedInUser == null
+                                    ? 'Google ile giriş yap'
+                                    : 'Satın al')),
+                            if (controller?.state == 'credited')
+                              const SmText('Jetonlar hesabına eklendi.')
+                            else if (controller?.state == 'launch_failed')
+                              const SmText(
+                                  'Google Play açılamadı. Tekrar dene.')
+                            else if (controller?.state == 'retry_required')
+                              TextButton(
+                                  onPressed: controller!.recover,
+                                  child: const SmText('Tekrar dene'))
+                            else if (controller?.state == 'pending' ||
+                                controller?.state == 'launching')
+                              const SmText('Google Play ödemesi bekleniyor.')
+                            else if (!enabled)
+                              const SmText(
+                                  'Satın alma henüz kullanıma açık değil.',
+                                  textAlign: TextAlign.center),
+                          ],
+                        )),
                       ),
                     ),
-                  FilledButton(key: Key(enabled ? 'purchase-enabled' : 'purchase-disabled'), onPressed: enabled ? () => controller!.buy(product) : null,
-                    child: SmText('Satın al')),
-                  if (controller?.state == 'credited')
-                    const SmText('Jetonlar hesabına eklendi.')
-                  else if (controller?.state == 'launch_failed')
-                    const SmText('Google Play açılamadı. Tekrar dene.')
-                  else if (controller?.state == 'retry_required')
-                    TextButton(onPressed: controller!.recover, child: const SmText('Tekrar dene'))
-                  else if (controller?.state == 'pending' || controller?.state == 'launching')
-                    const SmText('Google Play ödemesi bekleniyor.')
-                  else if (!enabled) const SmText('Satın alma henüz kullanıma açık değil.', textAlign: TextAlign.center),
-                ],
-              )),
-            ),
-          ),
-        ); })),
+                  );
+                })),
       ),
     );
   }
@@ -1321,8 +1517,30 @@ class _StyleMuseShellState extends State<StyleMuseShell>
         Navigator.of(context).popUntil((route) => route.isFirst);
         setState(() => account = null);
       }
-      if (mounted && !silent)
-        notify(tr(e is StyleMuseApiException
+      if (mounted && !silent && e is GoogleLoginFailure) {
+        // Device-visible in Play release: no logcat or telemetry is required.
+        await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+                  key: const Key('google-login-diagnostic'),
+                  title: SmText('Google ile giriş yap'),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SmText(e.stage == 'profile_load'
+                        ? 'Google girişi doğrulandı, profil yüklenemedi. Girişi tekrarlamadan önce profili yenile.'
+                        : 'Google bağlantısı tamamlanamadı. Lütfen tekrar dene.'),
+                    const SizedBox(height: 12),
+                    SelectableText('${e.stage} / ${e.code}\n${e.requestId}',
+                        textDirection: TextDirection.ltr),
+                  ]),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: SmText('Tamam'),
+                    )
+                  ],
+                ));
+      } else if (mounted && !silent)
+        notify(e is StyleMuseApiException
             ? switch (e.code) {
                 'google_oauth_configuration_error' =>
                   'Google Android giriş yapılandırması hatalı. Uygulama imzası ve OAuth istemcisi kontrol edilmeli.',
@@ -1337,7 +1555,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                     ? 'Sunucuda Android Google girişi henüz hazır değil.'
                     : 'Google bağlantısı tamamlanamadı. Lütfen tekrar dene.'
               }
-            : 'Bağlantı kurulamadı. Lütfen tekrar dene.'));
+            : 'Bağlantı kurulamadı. Lütfen tekrar dene.');
     } finally {
       if (mounted) setState(() => accountBusy = false);
     }
@@ -1405,7 +1623,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       await savePersonalProfile(
           {'${prefix}photo': 'data:image/jpeg;base64,${base64Encode(bytes)}'});
     } catch (_) {
-      if (mounted) notify(tr('Kaydedilemedi.'));
+      if (mounted) notify('Kaydedilemedi.');
     }
   }
 
@@ -1451,12 +1669,13 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                                         fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 4),
                                 SmText(
-                                    balance >= 1 ? 'Premium plan' : 'Ücretsiz plan',
+                                    balance >= 1
+                                        ? 'Premium plan'
+                                        : 'Ücretsiz plan',
                                     style: TextStyle(
                                         color: Colors.white, fontSize: 12)),
                                 const SizedBox(height: 5),
-                                SmText(
-                                    '$balance Stil Jetonu ›',
+                                SmText('$balance Stil Jetonu ›',
                                     style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 12,
@@ -1481,21 +1700,21 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                   settingsCard([
                     Row(children: [
                       const SizedBox(width: 10),
-                      TextButton.icon(
-                          onPressed: accountBusy
-                              ? null
-                              : () => accountAction(
-                                  signIn: account?['user'] == null,
-                                  logout: account?['user'] != null),
-                          icon: Icon(
-                              account?['user'] == null
-                                  ? Icons.login
-                                  : Icons.logout,
-                              size: 18),
-                          label: SmText(account?['user'] == null
-                              ? 'Google ile giriş yap'
-                              : 'Çıkış yap')),
-                      const Spacer(),
+                      Expanded(
+                          child: TextButton.icon(
+                              onPressed: accountBusy
+                                  ? null
+                                  : () => accountAction(
+                                      signIn: account?['user'] == null,
+                                      logout: account?['user'] != null),
+                              icon: Icon(
+                                  account?['user'] == null
+                                      ? Icons.login
+                                      : Icons.logout,
+                                  size: 18),
+                              label: SmText(account?['user'] == null
+                                  ? 'Google ile giriş yap'
+                                  : 'Çıkış yap'))),
                       IconButton(
                           key: const Key('account-refresh'),
                           tooltip: tr('Yenile'),
@@ -1523,39 +1742,28 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                   sectionLabel('KİŞİSEL'),
                   settingsCard([
                     ListTile(
-                        leading:
-                            const Icon(Icons.auto_awesome_outlined, size: 21),
-                        title: const SmText('Stil Profilim'),
+                        leading: const Icon(Icons.person_outline, size: 21),
+                        title: const SmText('Stil Profilim ve Bilgilerim'),
                         trailing: const Icon(Icons.chevron_right, size: 20),
                         onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(
-                                builder: (_) => ProfileEditor(store: store)))),
-                    const Divider(height: 1),
-                    ListTile(
-                        leading: const Icon(Icons.person_outline, size: 21),
-                        title: const SmText('Bilgilerim'),
-                        trailing: const Icon(Icons.chevron_right, size: 20),
-                        onTap: accountBusy || signedInUser == null
-                            ? null
-                            : () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                    builder: (_) => ProfileEditor(
-                                          store: store,
-                                          personal: true,
-                                          savePersonal: savePersonalProfile,
-                                          profilePrefix:
-                                              accountProfilePrefix ?? '',
-                                          initialName: accountDisplayName,
-                                          initialPhoto: accountDisplayPhoto,
-                                          pickPhoto: () async {
-                                            final bytes = await selectPhoto();
-                                            return bytes == null
-                                                ? null
-                                                : 'data:image/jpeg;base64,${base64Encode(bytes)}';
-                                          },
-                                        )))),
+                                builder: (_) => ProfileEditor(
+                                      store: store,
+                                      combined: true,
+                                      personal:
+                                          !accountBusy && signedInUser != null,
+                                      savePersonal: savePersonalProfile,
+                                      profilePrefix: accountProfilePrefix ?? '',
+                                      initialName: accountDisplayName,
+                                      initialPhoto: accountDisplayPhoto,
+                                      pickPhoto: () async {
+                                        final bytes = await selectPhoto();
+                                        return bytes == null
+                                            ? null
+                                            : 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                                      },
+                                    )))),
                   ]),
                   sectionLabel('GÖRÜNÜM'),
                   settingsCard([
@@ -1587,7 +1795,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                                       await store
                                           .updateProfile({}, language: value);
                                     } catch (_) {
-                                      if (mounted) notify(tr('Kaydedilemedi.'));
+                                      if (mounted) notify('Kaydedilemedi.');
                                     }
                                   })),
                   ]),
@@ -1621,125 +1829,128 @@ class _StyleMuseShellState extends State<StyleMuseShell>
       });
   Widget outfits() {
     final idea = showIdeas ? outfitIdea : const <ClosetItem>[];
-    return CustomScrollView(
-        key: const Key('outfits-page'),
-        slivers: [SliverPadding(padding: const EdgeInsets.fromLTRB(14, 20, 14, 0),
-          sliver: SliverList(delegate: SliverChildListDelegate([
-          pageHero('Kombinler',
-              'Günün planına ve tarzına göre bir kombin oluştur.', 'outfits',
-              key: const Key('outfits-hero')),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  const SmText('Bugünkü planın',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF70566E))),
-                  const SizedBox(height: 4),
-                  DropdownButtonFormField<String>(
-                      initialValue: outfitPlan,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10)),
-                      items: [
-                        for (final value in [
-                          'Günlük',
-                          'İş / Ofis',
-                          'Akşam yemeği',
-                          'Özel davet'
-                        ])
-                          DropdownMenuItem(
-                              value: value,
-                              child: SmText(value,
-                                  style: const TextStyle(fontSize: 13)))
-                      ],
-                      onChanged: (v) => setState(() {
-                            outfitPlan = v!;
-                            ideaOffset = 0;
-                          }))
-                ])),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  const SmText('Hangi tarz?',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF70566E))),
-                  const SizedBox(height: 4),
-                  DropdownButtonFormField<String>(
-                      initialValue: outfitStyle,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10)),
-                      items: [
-                        for (final value in [
-                          'Rahat ve şık',
-                          'Minimal',
-                          'Romantik',
-                          'Modern klasik'
-                        ])
-                          DropdownMenuItem(
-                              value: value,
-                              child: SmText(value,
-                                  style: const TextStyle(fontSize: 13)))
-                      ],
-                      onChanged: (v) => setState(() {
-                            outfitStyle = v!;
-                            ideaOffset = 0;
-                          }))
-                ])),
-          ]),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-              onPressed: () => setState(() {
-                    if (showIdeas) ideaOffset++;
-                    showIdeas = true;
-                  }),
-              icon: const Icon(Icons.auto_awesome, size: 16),
-              iconAlignment: IconAlignment.end,
-              label: const SmText('Bana fikir ver')),
-          if (showIdeas)
-            Column(key: const Key('outfit-recommendations'), children: [
-              if (idea.isEmpty)
-                const SmText(
-                    'Kombin için üst ve alt giyim ya da elbise seçmelisin.'),
-              if (idea.isNotEmpty)
-                Card(
-                    child: Column(children: [
-                  Row(children: [
-                    for (final item in idea)
-                      Expanded(
-                          child: SizedBox(
-                              height: 110,
-                              child: KeyedSubtree(
-                                  key: ValueKey('outfit-idea-${item.id}'),
-                                  child:
-                                      GalleryPhoto(item.image))))
-                  ]),
-                  FilledButton(
-                      onPressed: () => setState(() {
-                            plannedItems = idea.map((i) => i.id).toList();
-                            tab = 3;
-                          }),
-                      child: const SmText('Seç ve giydir')),
-                ])),
+    return CustomScrollView(key: const Key('outfits-page'), slivers: [
+      SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 20, 14, 0),
+          sliver: SliverList(
+              delegate: SliverChildListDelegate([
+            pageHero('Kombinler',
+                'Günün planına ve tarzına göre bir kombin oluştur.', 'outfits',
+                key: const Key('outfits-hero')),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const SmText('Bugünkü planın',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF70566E))),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                        initialValue: outfitPlan,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10)),
+                        items: [
+                          for (final value in [
+                            'Günlük',
+                            'İş / Ofis',
+                            'Akşam yemeği',
+                            'Özel davet'
+                          ])
+                            DropdownMenuItem(
+                                value: value,
+                                child: SmText(value,
+                                    style: const TextStyle(fontSize: 13)))
+                        ],
+                        onChanged: (v) => setState(() {
+                              outfitPlan = v!;
+                              ideaOffset = 0;
+                            }))
+                  ])),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const SmText('Hangi tarz?',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF70566E))),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                        initialValue: outfitStyle,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10)),
+                        items: [
+                          for (final value in [
+                            'Rahat ve şık',
+                            'Minimal',
+                            'Romantik',
+                            'Modern klasik'
+                          ])
+                            DropdownMenuItem(
+                                value: value,
+                                child: SmText(value,
+                                    style: const TextStyle(fontSize: 13)))
+                        ],
+                        onChanged: (v) => setState(() {
+                              outfitStyle = v!;
+                              ideaOffset = 0;
+                            }))
+                  ])),
             ]),
-          const SizedBox(height: 10),
-          const SmText('Kaydettiğim kombinler',
-              style: TextStyle(
-                  fontFamily: 'serif', fontSize: 25, letterSpacing: -1)),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+                onPressed: () => setState(() {
+                      if (showIdeas) ideaOffset++;
+                      showIdeas = true;
+                    }),
+                icon: const Icon(Icons.auto_awesome, size: 16),
+                iconAlignment: IconAlignment.end,
+                label: const SmText('Bana fikir ver')),
+            if (showIdeas)
+              Column(key: const Key('outfit-recommendations'), children: [
+                if (idea.isEmpty)
+                  const SmText(
+                      'Kombin için üst ve alt giyim ya da elbise seçmelisin.'),
+                if (idea.isNotEmpty)
+                  Card(
+                      child: Column(children: [
+                    Row(children: [
+                      for (final item in idea)
+                        Expanded(
+                            child: SizedBox(
+                                height: 110,
+                                child: KeyedSubtree(
+                                    key: ValueKey('outfit-idea-${item.id}'),
+                                    child: GalleryPhoto(item.image))))
+                    ]),
+                    FilledButton(
+                        onPressed: mannequinWorking
+                            ? null
+                            : () => setState(() {
+                                  plannedItems = idea.map((i) => i.id).toList();
+                                  tab = 3;
+                                }),
+                        child: const SmText('Seç ve giydir')),
+                  ])),
+              ]),
+            const SizedBox(height: 10),
+            const SmText('Kaydettiğim kombinler',
+                style: TextStyle(
+                    fontFamily: 'serif', fontSize: 25, letterSpacing: -1)),
           ]))),
-          SliverPadding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
-              sliver: SavedLooksGrid(store: store)),
-        ]);
+      SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+          sliver: SavedLooksGrid(store: store)),
+    ]);
   }
 
   @override
@@ -1768,8 +1979,10 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                               ])),
                 child: SafeArea(
                     child: Column(children: [
-                  if (tab == 3 && pendingAction == 'tryon' &&
-                      !hasTryOnRun && (hasPending || operationError != null))
+                  if (tab == 3 &&
+                      pendingAction == 'tryon' &&
+                      !hasTryOnRun &&
+                      (hasPending || operationError != null))
                     operationFeedback(),
                   if (error != null)
                     MaterialBanner(content: SmText(error!), actions: [
@@ -1778,46 +1991,65 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                           child: const SmText('Tamam'))
                     ]),
                   Expanded(
-                      child: switch (tab) {
-                    0 => discover(),
-                    1 => wardrobe(),
-                    2 => outfits(),
-                    3 => MannequinPage(
-                        initialItems: plannedItems,
-                        occasion: outfitPlan,
-                        style: outfitStyle,
-                        store: store,
-                        workflow: workflow,
-                        confirmTokens: confirmTokens,
-                        pickPhoto: () => selectPhoto(crop: false),
-                        onOpenWardrobe: () => go(1),
-                        onBusy: (value) {
-                          if (mounted) setState(() => busy = value);
-                          refreshPending();
-                        }),
-                    4 => profilePage(),
-                    _ => Center(
-                        key: Key([
-                          'discover-page',
-                          'wardrobe-page',
-                          'outfits-page',
-                          'mannequin-page',
-                          'profile-page'
-                        ][tab]),
-                        child: SmText(labels[tab]))
-                  })
+                      child: Stack(fit: StackFit.expand, children: [
+                    switch (tab) {
+                      0 => discover(),
+                      1 => wardrobe(),
+                      2 => outfits(),
+                      3 => const SizedBox.shrink(),
+                      4 => profilePage(),
+                      _ => Center(
+                          key: Key([
+                            'discover-page',
+                            'wardrobe-page',
+                            'outfits-page',
+                            'mannequin-page',
+                            'profile-page'
+                          ][tab]),
+                          child: SmText(labels[tab]))
+                    },
+                    if (tab == 3 || mannequinWorking || unreadTabs.contains(3))
+                      Offstage(
+                          offstage: tab != 3,
+                          child: IgnorePointer(
+                              ignoring: busy,
+                              child: MannequinPage(
+                                  key: ObjectKey(plannedItems),
+                                  initialItems: plannedItems,
+                                  occasion: outfitPlan,
+                                  style: outfitStyle,
+                                  store: store,
+                                  workflow: workflow,
+                                  confirmTokens: confirmTokens,
+                                  onTokenFailure: handleTokenFailure,
+                                  pickPhoto: () => selectPhoto(crop: false),
+                                  onOpenWardrobe: () => go(1),
+                                  visible: tab == 3,
+                                  onBusy: (value) {
+                                    if (mounted)
+                                      setState(() {
+                                        mannequinWorking = value;
+                                        if (!value && tab != 3)
+                                          unreadTabs.add(3);
+                                      });
+                                    refreshPending();
+                                  })))
+                  ]))
                 ]))),
             bottomNavigationBar: NavigationBar(
                 backgroundColor: const Color(0xFFF6E9F5),
                 indicatorColor: const Color(0xFFE7CCE9),
                 height: 74,
                 selectedIndex: tab,
-                onDestinationSelected: busy ? null : go,
+                onDestinationSelected: go,
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 destinations: [
                   for (var i = 0; i < labels.length; i++)
                     NavigationDestination(
-                        icon: WebNavIcon(i, key: Key('web-nav-icon-$i')),
+                        icon: Badge(
+                            isLabelVisible: unreadTabs.contains(i),
+                            backgroundColor: const Color(0xFFC42D72),
+                            child: WebNavIcon(i, key: Key('web-nav-icon-$i'))),
                         label: translate(labels[i], store.language))
                 ]),
           )));

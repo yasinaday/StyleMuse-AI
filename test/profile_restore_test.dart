@@ -75,7 +75,7 @@ void main() {
         expect(find.byType(AlertDialog), findsNothing);
         expect(transport.paths,
             ['/api/account', '/api/account', '/api/admin/overview']);
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Çıkış yap'));
@@ -120,14 +120,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account-refresh')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bilgilerim'));
+    await tester.tap(find.text('Stil Profilim ve Bilgilerim'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('profile-height')), findsNothing);
-    await tester.tap(find.text('Profil fotoğrafını değiştir'));
+    expect(find.byKey(const Key('profile-height')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('profile-avatar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.photo_library_outlined));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('crop-confirm')), 300);
+    await tester.ensureVisible(find.byKey(const Key('crop-confirm')));
     await tester.tap(find.byKey(const Key('crop-confirm')));
     await waitForCropReturn(tester, find.byKey(const Key('save-profile')));
     expect(store.profile['photo'], isNull);
@@ -163,12 +163,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('token-packs')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('USD'), findsNothing);
+    // 54a6c9b restores reference USD prices; they do not authorize a purchase
+    // without an available Play product and ready billing controller.
+    expect(find.text('USD 3,00'), findsOneWidget);
     expect(
         tester
-            .widget<FilledButton>(find.byKey(const Key('purchase-disabled')))
+            .widget<FilledButton>(find.byKey(const Key('purchase-login')))
             .onPressed,
-        isNull);
+        isNotNull);
+    await tester.tap(find.text('25 jeton'));
+    await tester.pumpAndSettle();
+    expect(find.text('USD 6,25'), findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('purchase-login')))
+            .onPressed,
+        isNotNull);
     expect(transport.paths, isEmpty);
   });
 }

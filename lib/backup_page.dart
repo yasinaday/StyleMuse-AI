@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'closet.dart';
 import 'localization.dart';
-import 'main.dart' show LocalStrings, SmText;
+import 'main.dart' show currentLanguage, LocalStrings, SmText;
 
 class BackupPage extends StatefulWidget {
   const BackupPage(
@@ -21,19 +21,19 @@ class BackupPage extends StatefulWidget {
 class _BackupPageState extends State<BackupPage> {
   bool busy = false;
   String status = '';
-  String tr(String s) => translate(s, widget.store.language);
+  String tr(String s) =>
+      translate(s, currentLanguage(context, fallback: widget.store.language));
   Future<bool> confirm(String message) async =>
       await showDialog<bool>(
           context: context,
-          builder: (dialog) =>
-              AlertDialog(content: Text(tr(message)), actions: [
+          builder: (dialog) => AlertDialog(content: SmText(message), actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: Text(tr('Vazgeç'))),
+                    child: const SmText('Vazgeç')),
                 FilledButton(
                     key: const Key('backup-confirm'),
                     onPressed: () => Navigator.pop(dialog, true),
-                    child: Text(tr('Onayla')))
+                    child: const SmText('Onayla'))
               ])) ??
       false;
   Future<void> run(Future<void> Function() action) async {
@@ -44,7 +44,8 @@ class _BackupPageState extends State<BackupPage> {
     try {
       await action();
     } on FormatException {
-      if (mounted) setState(() => status = 'Geçerli bir StyleMuse yedek dosyası seç.');
+      if (mounted)
+        setState(() => status = 'Geçerli bir StyleMuse yedek dosyası seç.');
     } catch (_) {
       if (mounted)
         setState(() => status =

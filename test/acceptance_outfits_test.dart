@@ -21,6 +21,7 @@ Future<(ClosetStore, dynamic)> setup(WidgetTester tester,
   final transport = FixtureTransport({
     '/api/session': {},
     '/api/account': {
+      'balance': count,
       'user': {'provider': 'google', 'id': 'fixture'}
     },
     '/api/quote': {
