@@ -1,10 +1,11 @@
 name: stylemuse_ai
 description: StyleMuse AI Android wardrobe
 publish_to: none
-version: 0.1.1+11
+version: 0.1.1+12
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
+  package_info_plus: 8.3.1
   url_launcher: 6.3.2
   flutter:
     sdk: flutter

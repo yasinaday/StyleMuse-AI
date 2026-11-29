@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'installed_version_row.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'dart:async';
 import 'dart:typed_data';
@@ -1523,6 +1524,7 @@ class _StyleMuseShellState extends State<StyleMuseShell>
             context: context,
             builder: (dialogContext) => AlertDialog(
                   key: const Key('google-login-diagnostic'),
+                  scrollable: true,
                   title: SmText('Google ile giriş yap'),
                   content: Column(mainAxisSize: MainAxisSize.min, children: [
                     SmText(e.stage == 'profile_load'
@@ -1769,7 +1771,8 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                   settingsCard([
                     ListTile(
                         title: const SmText('Uygulama dili'),
-                        trailing: DropdownButton<String>(
+                        subtitle: DropdownButton<String>(
+                            isExpanded: true,
                             key: const Key('app-language'),
                             value: store.language,
                             underline: const SizedBox.shrink(),
@@ -1811,7 +1814,9 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                             : () => Navigator.push(
                                 context,
                                 MaterialPageRoute<void>(
-                                    builder: (_) => BackupPage(store: store))))
+                                    builder: (_) => BackupPage(store: store)))),
+                    const Divider(height: 1),
+                    const InstalledVersionRow(),
                   ]),
                 ]));
         return c.maxWidth > 600 && c.maxHeight < 650

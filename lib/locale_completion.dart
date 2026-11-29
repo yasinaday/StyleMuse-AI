@@ -1,6 +1,8 @@
 // Native-only copy absent from the approved web phrase table.
 // Columns: en, de, ru, ar, fr, hi, zh, ja.
 const nativePhrases = <String, String>{
+  'Uygulama sürümü':
+      'App version|App-Version|Версия приложения|إصدار التطبيق|Version de l’application|ऐप संस्करण|应用版本|アプリのバージョン',
   'Profil mankeni':
       'Profile model|Profilmodell|Модель профиля|عارضة الملف الشخصي|Mannequin du profil|प्रोफ़ाइल मॉडल|个人资料模特|プロフィールのモデル',
   'Manken {n}':
