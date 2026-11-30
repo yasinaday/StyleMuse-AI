@@ -1,6 +1,8 @@
 // Native-only copy absent from the approved web phrase table.
 // Columns: en, de, ru, ar, fr, hi, zh, ja.
 const nativePhrases = <String, String>{
+  'Hesabımın silinmesini talep et':
+      'Request account deletion|Kontolöschung beantragen|Запросить удаление аккаунта|طلب حذف حسابي|Demander la suppression de mon compte|खाता हटाने का अनुरोध करें|申请删除账号|アカウントの削除を申請',
   'Uygulama sürümü':
       'App version|App-Version|Версия приложения|إصدار التطبيق|Version de l’application|ऐप संस्करण|应用版本|アプリのバージョン',
   'Profil mankeni':

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'installed_version_row.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'dart:async';
 import 'dart:typed_data';
@@ -1815,6 +1816,30 @@ class _StyleMuseShellState extends State<StyleMuseShell>
                                 context,
                                 MaterialPageRoute<void>(
                                     builder: (_) => BackupPage(store: store)))),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.person_outline, size: 21),
+                      title: const SmText('Hesabımın silinmesini talep et'),
+                      onTap: () async {
+                        final page = Uri.parse(
+                          'https://github.com/yasinaday/StyleMuse-AI/blob/main/docs/play/privacy.md',
+                        );
+                        try {
+                          if (await launchUrl(page, mode: LaunchMode.externalApplication)) return;
+                        } catch (_) {
+                          // Keep the request instructions accessible without a browser.
+                        }
+                        if (mounted) {
+                          await showDialog<void>(
+                            context: context,
+                            builder: (_) => const AlertDialog(
+                              title: SmText('Hesabımın silinmesini talep et'),
+                              content: SelectableText('adysoft2000@gmail.com\nDelete StyleMuse account'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
                     const Divider(height: 1),
                     const InstalledVersionRow(),
                   ]),
